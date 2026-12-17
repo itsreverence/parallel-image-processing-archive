@@ -1,0 +1,7 @@
+image_processor
+parallel_image_processor
+test_filters
+test_mpi
+output/
+outputPerformance.*.out
+__pycache__/

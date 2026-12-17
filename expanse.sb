@@ -1,0 +1,63 @@
+#!/bin/bash
+#SBATCH --job-name="performance"
+#SBATCH --output="outputPerformance.%j.%N.out"
+#SBATCH --partition=compute
+#SBATCH --nodes=1
+#SBATCH --ntasks-per-node=1
+#SBATCH --cpus-per-task=1
+#SBATCH --mem=4G
+#SBATCH --export=ALL
+#SBATCH -t 00:30:00
+
+if [ $# -ne 4 ];
+then
+    echo "Error: All four required arguments which are image path, mode, run count, and version were not provided"
+    exit 1
+fi
+
+image_path="$1"
+mode="$2"
+run_count="$3"
+version=$4
+
+echo "Image=$image_path Mode=$mode Version=$version Processes=$SLURM_NTASKS Threads=$SLURM_CPUS_PER_TASK Runs=$run_count Job=$SLURM_JOB_ID"
+
+if [[ "$run_count" -le 0 ]];
+then
+    echo "Error: The provided run count is not a positive value"
+    exit 1
+fi
+
+count=0
+if [[ $version == "parallel" ]];
+then
+    while [ "$count" -lt "$run_count" ];
+    do
+        echo "Run $((count + 1))/$run_count"
+        OMP_NUM_THREADS="$SLURM_CPUS_PER_TASK" mpiexec -n "$SLURM_NTASKS" ./parallel_image_processor "$image_path" "$mode" "output/expanse_test/$SLURM_JOB_ID"
+        result=$?
+        if [[ "$result" -ne 0 ]];
+        then
+            echo "Error: The image processor run failed with an error"
+            exit 1
+        fi
+        count=$((count+1))
+    done
+elif [[ $version == "sequential" ]];
+then
+    while [ "$count" -lt "$run_count" ];
+    do
+        echo "Run $((count + 1))/$run_count"
+        ./image_processor "$image_path" "$mode" "output/expanse_test/$SLURM_JOB_ID"
+        result=$?
+        if [[ "$result" -ne 0 ]];
+        then
+            echo "Error: The image processor run failed with an error"
+            exit 1
+        fi
+        count=$((count+1))
+    done
+else
+    echo "Error: The provided version was invalid, use either sequential or parallel"
+    exit 1
+fi
